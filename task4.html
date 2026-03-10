@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form Example</title>
+</head>
+
+<body>
+
+<h2>Form Example</h2>
+
+<form id="form">
+
+    <input type="text" id="name" placeholder="Enter name"><br><br>
+
+    <input type="email" id="email" placeholder="Enter email"><br><br>
+
+    <input type="password" id="password" placeholder="Enter password"><br><br>
+
+    <button type="submit">Submit</button>
+
+</form>
+
+<script>
+
+const form = document.querySelector("#form")
+const nameInput = document.querySelector("#name")
+const emailInput = document.querySelector("#email")
+const passwordInput = document.querySelector("#password")
+
+form.addEventListener("submit", function(e){
+
+    e.preventDefault()
+
+    const name = nameInput.value
+    const email = emailInput.value
+    const password = passwordInput.value
+
+    if(password.length < 8){
+        alert("Password must be at least 8 characters long")
+        return
+    }
+
+    console.log("Name:", name)
+    console.log("Email:", email)
+    console.log("Password:", password)
+
+})
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Simple to Do App</title>
+</head>
+<body>
+
+    <header>
+        <h1>My to Do App</h1>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <p>This is a Simple to-do list Application.</p>
+    </main>
+<input type ="text" id="taskinput" placeholder="Enter your Task">
+<button id="addbtn">ADD TASK</button>
+<ul id="tasklist"></ul>
+<script>
+    const button=document.querySelector("#addbtn").addEventListner("click",function(){
+        console.log("hello")
+    })
+</script>
+    
+</body>
+</html>

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Focus — Task Manager</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Premium Google Fonts: Instrument Serif (display) + Plus Jakarta Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <!-- Tailwind custom config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Instrument Serif"', 'serif'],
+            sans:    ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            /* Design system tokens */
+            canvas:  '#F7F5F2',   /* warm off-white background */
+            ink:     '#1A1916',   /* near-black text */
+            slate:   '#6B6860',   /* muted body text */
+            rule:    '#E4E1DB',   /* dividers / borders */
+            paper:   '#FFFFFF',   /* card surface */
+            brand:   '#2563EB',   /* primary blue — Linear-inspired */
+            'brand-light': '#EFF4FF',
+            success: '#16A34A',
+            danger:  '#DC2626',
+          },
+          boxShadow: {
+            card:  '0 1px 3px 0 rgba(0,0,0,.06), 0 1px 2px -1px rgba(0,0,0,.06)',
+            lift:  '0 4px 16px 0 rgba(0,0,0,.08), 0 1px 4px 0 rgba(0,0,0,.04)',
+            focus: '0 0 0 3px rgba(37,99,235,.18)',
+          },
+          keyframes: {
+            'slide-in': {
+              from: { opacity: '0', transform: 'translateY(10px) scale(.98)' },
+              to:   { opacity: '1', transform: 'translateY(0) scale(1)' },
+            },
+            'fade-out': {
+              from: { opacity: '1', transform: 'scale(1)' },
+              to:   { opacity: '0', transform: 'scale(.95)' },
+            },
+            'check-pop': {
+              '0%,100%': { transform: 'scale(1)' },
+              '40%':     { transform: 'scale(1.25)' },
+            },
+          },
+          animation: {
+            'slide-in':  'slide-in .28s cubic-bezier(.34,1.2,.64,1) both',
+            'fade-out':  'fade-out .22s ease forwards',
+            'check-pop': 'check-pop .3s ease',
+          },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ── Base reset & body ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #F7F5F2;
+      min-height: 100vh;
+    }
+
+    /* ── Subtle background texture ─────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        radial-gradient(ellipse 70% 60% at 80% -10%, rgba(37,99,235,.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at -10% 90%, rgba(22,163,74,.04) 0%, transparent 60%);
+    }
+
+    /* ── Custom scrollbar ──────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1CEC8; border-radius: 99px; }
+
+    /* ── Custom checkbox styling ───────────────────────────────────────── */
+    .task-checkbox {
+      appearance: none; -webkit-appearance: none;
+      width: 20px; height: 20px; flex-shrink: 0;
+      border: 1.5px solid #C8C4BC;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .2s cubic-bezier(.34,1.2,.64,1);
+      position: relative;
+      background: #fff;
+    }
+    .task-checkbox:hover {
+      border-color: #2563EB;
+      background: #EFF4FF;
+    }
+    .task-checkbox:checked {
+      background: #2563EB;
+      border-color: #2563EB;
+      animation: check-pop .3s ease;
+    }
+    /* SVG checkmark via clip-path trick */
+    .task-checkbox:checked::after {
+      content: '';
+      position: absolute;
+      left: 5px; top: 2px;
+      width: 6px; height: 10px;
+      border: 2px solid #fff;
+      border-top: none; border-left: none;
+      transform: rotate(45deg);
+    }
+
+    /* ── Task item ─────────────────────────────────────────────────────── */
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 16px;
+      background: #fff;
+      border: 1px solid #E4E1DB;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+      transition: box-shadow .2s, transform .2s, border-color .2s;
+      animation: slide-in .28s cubic-bezier(.34,1.2,.64,1) both;
+    }
+    .task-item:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+      transform: translateY(-1px);
+      border-color: #D1CEC8;
+    }
+
+    /* ── Task text ─────────────────────────────────────────────────────── */
+    .task-text {
+      flex: 1;
+      font-size: .925rem;
+      font-weight: 500;
+      color: #1A1916;
+      line-height: 1.5;
+      cursor: pointer;
+      transition: color .2s;
+      word-break: break-word;
+      user-select: none;
+    }
+    .task-text.completed {
+      text-decoration: line-through;
+      color: #A8A49E;
+    }
+
+    /* ── Action buttons (hidden until hover) ───────────────────────────── */
+    .task-actions {
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity .18s;
+    }
+    .task-item:hover .task-actions { opacity: 1; }
+
+    .action-btn {
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all .15s;
+      font-size: .8rem;
+    }
+    .delete-btn {
+      color: #A8A49E;
+      background: transparent;
+    }
+    .delete-btn:hover {
+      color: #DC2626;
+      background: #FEF2F2;
+      border-color: #FECACA;
+    }
+
+    /* ── Input focus ring ──────────────────────────────────────────────── */
+    .task-input:focus {
+      outline: none;
+      border-color: #2563EB;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.14);
+    }
+
+    /* ── Progress bar fill ─────────────────────────────────────────────── */
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #2563EB, #4F86F7);
+      transition: width .5s cubic-bezier(.34,1.2,.64,1);
+      box-shadow: 0 0 8px rgba(37,99,235,.3);
+    }
+
+    /* ── Remove animation ──────────────────────────────────────────────── */
+    .task-item.removing {
+      animation: fade-out .22s ease forwards;
+      pointer-events: none;
+    }
+
+    /* ── Empty state illustration ──────────────────────────────────────── */
+    .empty-icon {
+      font-size: 2.5rem;
+      line-height: 1;
+      margin-bottom: 12px;
+      display: block;
+      filter: grayscale(.3);
+    }
+  </style>
+</head>
+
+<body class="relative flex flex-col items-center justify-start py-10 px-4 md:py-16 md:px-6">
+
+  <!-- ━━━━━━━━━━━━━━━━━━━━━━━━ APP SHELL ━━━━━━━━━━━━━━━━━━━━━━━━ -->
+  <main class="relative z-10 w-full max-w-xl">
+
+    <!-- ── HEADER SECTION ─────────────────────────────────────────── -->
+    <header class="mb-8 text-center">
+
+      <!-- App badge / logomark -->
+      <div class="inline-flex items-center gap-2 bg-white border border-rule rounded-full px-4 py-1.5 shadow-card mb-5">
+        <span class="w-2 h-2 rounded-full bg-brand inline-block"></span>
+        <span class="text-xs font-semibold tracking-wide text-slate uppercase">Focus</span>
+      </div>
+
+      <!-- Headline — uses the display serif for premium feel -->
+      <h1 class="font-display text-4xl md:text-5xl text-ink leading-tight mb-3">
+        Make today<br/>
+        <em class="not-italic text-brand">count.</em>
+      </h1>
+
+      <!-- Motivational sub-tagline -->
+      <p class="text-slate text-sm md:text-base font-light max-w-xs mx-auto leading-relaxed">
+        Capture every task. Clear every distraction.<br/>Ship what matters.
+      </p>
+    </header>
+
+    <!-- ── CARD CONTAINER ─────────────────────────────────────────── -->
+    <div class="bg-paper rounded-2xl border border-rule shadow-lift overflow-hidden">
+
+      <!-- Card top bar — date + progress -->
+      <div class="px-6 pt-5 pb-4 border-b border-rule">
+        <div class="flex items-center justify-between mb-3">
+          <span id="todayLabel" class="text-xs font-semibold text-slate uppercase tracking-widest"></span>
+          <!-- Live task counter badges -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-slate">
+              <span id="doneCount" class="text-ink font-semibold">0</span>
+              / <span id="totalCount">0</span> done
+            </span>
+          </div>
+        </div>
+        <!-- Progress bar -->
+        <div class="h-1.5 bg-rule rounded-full overflow-hidden">
+          <div class="progress-fill" id="progressBar" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- ── INPUT ROW ─────────────────────────────────────────────── -->
+      <!--
+        Design note: The input and button sit inside a unified pill container
+        that lights up on focus — giving a cohesive "one unit" affordance
+        instead of two disconnected elements.
+      -->
+      <div class="px-6 py-5 border-b border-rule">
+        <div class="flex gap-3 items-center">
+          <div class="flex-1 flex items-center gap-2 bg-canvas border border-rule rounded-xl px-4 py-2.5
+                      transition-all duration-200 focus-within:border-brand focus-within:shadow-focus focus-within:bg-white">
+            <!-- Input leading icon -->
+            <svg class="w-4 h-4 text-slate flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+                 viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            <input
+              id="taskInput"
+              type="text"
+              placeholder="Add a new task…"
+              autocomplete="off"
+              class="task-input flex-1 bg-transparent text-sm font-medium text-ink placeholder-slate/60
+                     border-none outline-none min-w-0"
+            />
+          </div>
+          <!-- Add button -->
+          <button
+            id="addBtn"
+            class="bg-brand hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold
+                   px-5 py-2.5 rounded-xl transition-all duration-150 shadow-sm
+                   hover:shadow-md whitespace-nowrap flex-shrink-0"
+          >
+            Add task
+          </button>
+        </div>
+      </div>
+
+      <!-- ── FILTER TABS ─────────────────────────────────────────── -->
+      <div class="px-6 pt-4 pb-1 flex items-center gap-1">
+        <button data-filter="all"    class="filter-tab active-tab text-xs font-semibold px-3 py-1.5 rounded-lg transition-all">All</button>
+        <button data-filter="active" class="filter-tab text-xs font-semibold px-3 py-1.5 rounded-lg transition-all">Active</button>
+        <button data-filter="done"   class="filter-tab text-xs font-semibold px-3 py-1.5 rounded-lg transition-all">Completed</button>
+      </div>
+
+      <!-- ── TASK LIST ─────────────────────────────────────────────── -->
+      <div class="px-6 pb-6 pt-3">
+        <ul id="taskList" class="flex flex-col gap-2" role="list" aria-label="Task list"></ul>
+
+        <!-- Empty state (shown when no tasks match current filter) -->
+        <div id="emptyState" class="hidden py-12 text-center">
+          <span class="empty-icon">✦</span>
+          <p class="text-sm font-semibold text-ink mb-1">Nothing here yet</p>
+          <p class="text-xs text-slate font-light">Add a task above to get started.</p>
+        </div>
+      </div>
+
+      <!-- ── FOOTER: clear completed ───────────────────────────────── -->
+      <div id="cardFooter" class="hidden px-6 pb-5">
+        <button id="clearDoneBtn"
+          class="text-xs text-slate hover:text-danger font-medium transition-colors duration-150
+                 flex items-center gap-1.5 ml-auto">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/>
+          </svg>
+          Clear completed
+        </button>
+      </div>
+
+    </div><!-- /card -->
+
+    <!-- Footer credit -->
+    <p class="text-center text-xs text-slate/50 mt-6 font-light">
+      Focus — stay in the zone.
+    </p>
+
+  </main>
+
+  <!-- ━━━━━━━━━━━━━━━━━━━━━━━━ STYLES FOR FILTER TABS ━━━━━━━━━━━━━━━━━ -->
+  <style>
+    .filter-tab { color: #6B6860; background: transparent; }
+    .filter-tab:hover { color: #1A1916; background: #F0EDE8; }
+    .filter-tab.active-tab { color: #1A1916; background: #EDEAE5; }
+  </style>
+
+  <!-- ━━━━━━━━━━━━━━━━━━━━━━━━ JAVASCRIPT ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+  <script>
+    /* ━━━━ State ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    let tasks  = JSON.parse(localStorage.getItem('focus_tasks') || '[]');
+    let filter = 'all';  /* 'all' | 'active' | 'done' */
+
+    const save = () => localStorage.setItem('focus_tasks', JSON.stringify(tasks));
+
+    /* ━━━━ Date header ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    (function setDate() {
+      const d     = new Date();
+      const days  = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+      const months= ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const label = `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+      document.getElementById('todayLabel').textContent = label;
+    })();
+
+    /* ━━━━ Render ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    function render() {
+      const list    = document.getElementById('taskList');
+      const empty   = document.getElementById('emptyState');
+      const footer  = document.getElementById('cardFooter');
+
+      list.innerHTML = '';
+
+      /* Filter the visible tasks */
+      const visible = tasks.filter(t => {
+        if (filter === 'active') return !t.done;
+        if (filter === 'done')   return  t.done;
+        return true;
+      });
+
+      /* Build list items */
+      visible.forEach(task => list.appendChild(makeItem(task)));
+
+      /* Empty state */
+      const hasDone = tasks.some(t => t.done);
+      empty.classList.toggle('hidden', visible.length > 0);
+      footer.classList.toggle('hidden', !hasDone);
+
+      /* Stats + progress */
+      const total = tasks.length;
+      const done  = tasks.filter(t => t.done).length;
+      document.getElementById('totalCount').textContent = total;
+      document.getElementById('doneCount').textContent  = done;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('progressBar').style.width = pct + '%';
+    }
+
+    /* ━━━━ Build a single task item ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    function makeItem(task) {
+      const li = document.createElement('li');
+      li.className = 'task-item';
+      li.dataset.id = task.id;
+      li.setAttribute('role', 'listitem');
+
+      /* Custom checkbox */
+      const checkbox = document.createElement('input');
+      checkbox.type      = 'checkbox';
+      checkbox.className = 'task-checkbox';
+      checkbox.checked   = task.done;
+      checkbox.setAttribute('aria-label', 'Mark task complete');
+      checkbox.addEventListener('change', () => toggleTask(task.id));
+
+      /* Task text */
+      const span = document.createElement('span');
+      span.className = 'task-text' + (task.done ? ' completed' : '');
+      span.textContent = task.text;
+      /* Clicking text also toggles — original behaviour preserved */
+      span.addEventListener('click', () => {
+        checkbox.checked = !checkbox.checked;
+        toggleTask(task.id);
+      });
+
+      /* Action buttons wrapper (revealed on hover via CSS) */
+      const actions = document.createElement('div');
+      actions.className = 'task-actions';
+
+      /* Delete button */
+      const delBtn = document.createElement('button');
+      delBtn.className = 'action-btn delete-btn';
+      delBtn.setAttribute('aria-label', 'Delete task');
+      delBtn.innerHTML = `
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/>
+        </svg>`;
+      delBtn.addEventListener('click', () => deleteTask(task.id, li));
+
+      actions.appendChild(delBtn);
+      li.append(checkbox, span, actions);
+      return li;
+    }
+
+    /* ━━━━ Helpers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+    /* Add — preserves original alert if empty */
+    function addTask() {
+      const input = document.getElementById('taskInput');
+      const text  = input.value.trim();
+      if (!text) {
+        /* Shake the input instead of a jarring alert */
+        input.classList.add('animate-ping');
+        input.parentElement.style.borderColor = '#DC2626';
+        input.parentElement.style.boxShadow   = '0 0 0 3px rgba(220,38,38,.12)';
+        setTimeout(() => {
+          input.parentElement.style.borderColor = '';
+          input.parentElement.style.boxShadow   = '';
+        }, 600);
+        input.focus();
+        return;
+      }
+      tasks.unshift({ id: Date.now(), text, done: false });
+      save();
+      render();
+      input.value = '';
+      input.focus();
+    }
+
+    function toggleTask(id) {
+      const t = tasks.find(t => t.id === id);
+      if (t) { t.done = !t.done; save(); render(); }
+    }
+
+    function deleteTask(id, el) {
+      el.classList.add('removing');
+      setTimeout(() => {
+        tasks = tasks.filter(t => t.id !== id);
+        save(); render();
+      }, 220);
+    }
+
+    /* ━━━━ Events ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    document.getElementById('addBtn').addEventListener('click', addTask);
+    document.getElementById('taskInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') addTask();
+    });
+
+    /* Filter tabs */
+    document.querySelectorAll('.filter-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active-tab'));
+        btn.classList.add('active-tab');
+        filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    /* Clear completed */
+    document.getElementById('clearDoneBtn').addEventListener('click', () => {
+      document.querySelectorAll('#taskList .task-item').forEach(el => {
+        const id = Number(el.dataset.id);
+        if (tasks.find(t => t.id === id)?.done) el.classList.add('removing');
+      });
+      setTimeout(() => {
+        tasks = tasks.filter(t => !t.done);
+        save(); render();
+      }, 240);
+    });
+
+    /* ━━━━ Boot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+    render();
+  </script>
+</body>
+</html>
